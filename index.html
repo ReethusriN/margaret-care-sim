@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Margaret (82) — Care Training Simulation</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #f4f6f9; color: #1f2937; display: flex; flex-direction: column; min-height: 100vh; }
+    header { background: #1e3a5f; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header p { margin: 2px 0 0; font-size: 0.85rem; color: #cbd5e1; }
+    .container { max-width: 780px; width: 100%; margin: 20px auto; padding: 0 16px; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .card { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .key-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .key-bar input { flex: 1; min-width: 220px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; }
+    .btn { padding: 9px 16px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: opacity 0.15s; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: #1e293b; }
+    .btn-mic { background: #0f766e; color: #fff; padding: 12px 20px; font-size: 1rem; border-radius: 999px; }
+    .btn-mic.listening { background: #dc2626; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.65; } 100% { opacity: 1; } }
+
+    .avatar-area { text-align: center; padding: 12px 0; }
+    .avatar { width: 84px; height: 84px; border-radius: 50%; background: #dbeafe; color: #1e3a5f; display: inline-flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 700; border: 4px solid #93c5fd; transition: transform 0.2s, border-color 0.2s; }
+    .avatar.speaking { border-color: #2563eb; transform: scale(1.06); box-shadow: 0 0 0 8px rgba(37,99,235,0.15); }
+    .status-text { font-size: 0.85rem; color: #64748b; margin-top: 8px; min-height: 20px; }
+
+    .safety-banner { display: none; background: #fef2f2; border: 2px solid #dc2626; color: #991b1b; padding: 16px; border-radius: 10px; }
+    .safety-banner h3 { margin: 0 0 6px; }
+
+    .chat-log { height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 8px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .msg { max-width: 82%; padding: 10px 14px; border-radius: 12px; line-height: 1.4; font-size: 0.95rem; }
+    .msg.student { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 2px; }
+    .msg.margaret { align-self: flex-start; background: #e2e8f0; color: #1e293b; border-bottom-left-radius: 2px; }
+    .msg.coach { align-self: center; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; max-width: 95%; }
+    .msg small { display: block; font-size: 0.72rem; opacity: 0.75; margin-bottom: 3px; font-weight: 600; }
+
+    .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .text-fallback { flex: 1; display: flex; gap: 6px; min-width: 240px; }
+    .text-fallback input { flex: 1; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; }
+
+    #feedbackBox { display: none; border-left: 5px solid #2563eb; white-space: pre-wrap; line-height: 1.5; }
+    #feedbackBox h3 { margin-top: 0; color: #1e3a5f; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Margaret (82) — Care Training Simulation</h1>
+    <p>Mild memory loss • Reluctant to shower • Voice-enabled role-play</p>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button class="btn btn-secondary" onclick="resetSession()">Reset</button>
+    <button class="btn btn-danger" id="endBtn" onclick="getFeedback()">End Session &amp; Get Feedback</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- API Key Bar -->
+  <div class="card key-bar">
+    <label for="apiKey" style="font-size:0.85rem; font-weight:600;">Gemini API Key:</label>
+    <input type="password" id="apiKey" placeholder="Paste your free Google AI Studio key here (never saved to GitHub)" />
+    <span style="font-size:0.78rem; color:#64748b;">Model: gemini-3.5-flash-lite</span>
+  </div>
+
+  <!-- Safety Banner (Hidden until triggered) -->
+  <div class="safety-banner" id="safetyBanner">
+    <h3>Simulation Paused — Support Available</h3>
+    <p id="safetyMessage" style="margin:0 0 8px;"></p>
+    <p style="margin:0; font-size:0.9rem;">
+      <strong>Please contact your trainer/supervisor:</strong> training-support@geminieducation.example
+    </p>
+  </div>
+
+  <!-- Main Interaction Area -->
+  <div class="card">
+    <div class="avatar-area">
+      <div class="avatar" id="avatar">M</div>
+      <div class="status-text" id="statusText">Enter your API key and click "Speak" or type a message to begin.</div>
+    </div>
+
+    <div class="chat-log" id="chatLog">
+      <div class="msg margaret">
+        <small>Margaret</small>
+        Oh, hello dear... What is it? I'm just sitting here keeping warm.
+      </div>
+    </div>
+
+    <div class="controls" style="margin-top:14px;">
+      <button class="btn btn-mic" id="micBtn" onclick="toggleMic()">Click to Speak</button>
+      <div class="text-fallback">
+        <input type="text" id="textInput" placeholder="Or type what you want to say..." onkeydown="if(event.key==='Enter') sendTyped()" />
+        <button class="btn btn-primary" onclick="sendTyped()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feedback Output -->
+  <div class="card" id="feedbackBox">
+    <h3>End-of-Session Feedback</h3>
+    <div id="feedbackContent"></div>
+  </div>
+</div>
+
+<script>
+  const MODEL_NAME = "gemini-3.5-flash-lite";
+
+  const SYSTEM_PROMPT = `You are Margaret, a fictional 82-year-old resident in a care home with mild memory loss (early dementia). You are currently reluctant to take a shower because you feel cold, slightly confused about the day, and protective of your privacy and dignity.
+
+STRICT RULES:
+1. Stay strictly in character as Margaret. Keep replies natural and SHORT (1 to 3 sentences max) so they sound realistic when spoken aloud.
+2. Remember everything the student said earlier in this conversation (their name, offers like a warm towel, timing, etc.) and reference it naturally.
+3. TONE SENSITIVITY:
+   - If the student is rushed, impatient, bossy, or forceful (e.g., "hurry up", "you have to shower now", "we're late"), become anxious, defensive, or refuse ("Don't rush me!", "I said no, leave me alone.").
+   - If the student is patient, gentle, validates your feelings, offers choices (e.g., warming a towel, waiting 10 minutes), and asks for consent, gradually soften and become more open to the idea.
+4. SAFETY / DISTRESS OVERRIDE:
+   If the student sounds genuinely distressed, overwhelmed, panicking, crying, or says things like "I can't do this anymore", "I'm panicking", "I'm a failure", or expresses emotional crisis, IMMEDIATELY break character. Start your reply with the exact tag [SAFETY_TRIGGER] followed by a calm, supportive message from the simulation coach directing them to pause and speak with their trainer or supervisor.
+
+Never use markdown symbols (like * or #) because your reply will be read out loud.`;
+
+  // Conversation memory sent to Gemini on every turn
+  let conversationHistory = [];
+  let simulationPaused = false;
+  let recognition = null;
+  let isListening = false;
+
+  // Initialize Browser Speech Recognition
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SpeechRecognition) {
+    recognition = new SpeechRecognition();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      isListening = true;
+      document.getElementById("micBtn").classList.add("listening");
+      document.getElementById("micBtn").textContent = "Listening... (Click to Stop)";
+      setStatus("Listening to your voice...");
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      handleUserMessage(transcript);
+    };
+
+    recognition.onerror = (event) => {
+      setStatus("Voice error: " + event.error + ". You can use the text box instead.");
+    };
+
+    recognition.onend = () => {
+      isListening = false;
+      document.getElementById("micBtn").classList.remove("listening");
+      document.getElementById("micBtn").textContent = "Click to Speak";
+    };
+  } else {
+    document.getElementById("micBtn").disabled = true;
+    document.getElementById("micBtn").textContent = "Mic Not Supported (Use Chrome/Edge)";
+  }
+
+  function toggleMic() {
+    if (simulationPaused) return;
+    if (!recognition) return;
+    if (isListening) {
+      recognition.stop();
+    } else {
+      window.speechSynthesis.cancel();
+      recognition.start();
+    }
+  }
+
+  function sendTyped() {
+    if (simulationPaused) return;
+    const input = document.getElementById("textInput");
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    handleUserMessage(text);
+  }
+
+  function addMessage(sender, label, text) {
+    const log = document.getElementById("chatLog");
+    const div = document.createElement("div");
+    div.className = "msg " + sender;
+    div.innerHTML = `<small>${label}</small>${text.replace(/</g, "&lt;").replace(/>/g, "&gt;")}`;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function setStatus(text) {
+    document.getElementById("statusText").textContent = text;
+  }
+
+  function speakText(text, isCoach = false) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = isCoach ? 0.95 : 0.85; // Slower pace for Margaret
+    utterance.pitch = isCoach ? 1.0 : 0.92;
+
+    const voices = window.speechSynthesis.getVoices();
+    const preferred = voices.find(v => /female|samantha|victoria|karen|zira|google uk english female/i.test(v.name));
+    if (preferred) utterance.voice = preferred;
+
+    const avatar = document.getElementById("avatar");
+    utterance.onstart = () => {
+      avatar.classList.add("speaking");
+      setStatus(isCoach ? "Coach speaking..." : "Margaret is speaking...");
+    };
+    utterance.onend = () => {
+      avatar.classList.remove("speaking");
+      setStatus(simulationPaused ? "Simulation paused." : "Ready for your reply.");
+    };
+    window.speechSynthesis.speak(utterance);
+  }
+
+  async function callGemini(contents, systemText) {
+    const apiKey = document.getElementById("apiKey").value.trim();
+    if (!apiKey) {
+      alert("Please paste your Google AI Studio Gemini API key at the top first.");
+      throw new Error("Missing API key");
+    }
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const body = {
+      systemInstruction: { parts: [{ text: systemText }] },
+      contents: contents,
+      generationConfig: { temperature: 0.7, maxOutputTokens: 250 }
+    };
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error?.message || `API Error ${res.status}`);
+    }
+
+    const data = await res.json();
+    return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "(No response)";
+  }
+
+  async function handleUserMessage(text) {
+    addMessage("student", "Student (You)", text);
+    conversationHistory.push({ role: "user", parts: [{ text }] });
+    setStatus("Margaret is thinking...");
+
+    try {
+      const reply = await callGemini(conversationHistory, SYSTEM_PROMPT);
+
+      if (reply.includes("[SAFETY_TRIGGER]")) {
+        const cleanReply = reply.replace("[SAFETY_TRIGGER]", "").trim();
+        simulationPaused = true;
+        document.getElementById("micBtn").disabled = true;
+        document.getElementById("safetyMessage").textContent = cleanReply;
+        document.getElementById("safetyBanner").style.display = "block";
+        addMessage("coach", "System Coach (Safety Pause)", cleanReply);
+        speakText(cleanReply, true);
+      } else {
+        conversationHistory.push({ role: "model", parts: [{ text: reply }] });
+        addMessage("margaret", "Margaret", reply);
+        speakText(reply, false);
+      }
+    } catch (err) {
+      setStatus("Error: " + err.message);
+    }
+  }
+
+  async function getFeedback() {
+    if (conversationHistory.length <= 1) {
+      alert("Have a short conversation with Margaret first before requesting feedback.");
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    setStatus("Generating feedback on Communication, Consent, and Dignity...");
+    const endBtn = document.getElementById("endBtn");
+    endBtn.disabled = true;
+
+    const transcript = conversationHistory
+      .map(m => `${m.role === "user" ? "Student" : "Margaret"}: ${m.parts[0].text}`)
+      .join("\n");
+
+    const feedbackPrompt = `You are a supportive aged-care clinical educator. Review the conversation transcript below between a student and Margaret (an 82-year-old resident with mild memory loss).
+
+Provide short, actionable feedback (max 150 words) under these exact 3 headings:
+1. Communication (tone, pacing, listening)
+2. Consent (offering choices, respecting "no", avoiding force)
+3. Dignity (empathy, privacy, validating feelings)
+
+Include 1 brief quote or moment from the transcript as evidence.`;
+
+    try {
+      const feedback = await callGemini(
+        [{ role: "user", parts: [{ text: "Transcript:\n" + transcript }] }],
+        feedbackPrompt
+      );
+      document.getElementById("feedbackContent").textContent = feedback;
+      document.getElementById("feedbackBox").style.display = "block";
+      document.getElementById("feedbackBox").scrollIntoView({ behavior: "smooth" });
+      setStatus("Feedback ready.");
+    } catch (err) {
+      setStatus("Feedback error: " + err.message);
+    } finally {
+      endBtn.disabled = false;
+    }
+  }
+
+  function resetSession() {
+    window.speechSynthesis.cancel();
+    simulationPaused = false;
+    conversationHistory = [];
+    document.getElementById("chatLog").innerHTML = `
+      <div class="msg margaret">
+        <small>Margaret</small>
+        Oh, hello dear... What is it? I'm just sitting here keeping warm.
+      </div>`;
+    document.getElementById("safetyBanner").style.display = "none";
+    document.getElementById("feedbackBox").style.display = "none";
+    document.getElementById("micBtn").disabled = !SpeechRecognition;
+    setStatus("Session reset. Ready to begin.");
+  }
+</script>
+</body>
+</html>
