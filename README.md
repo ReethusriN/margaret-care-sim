@@ -1,7 +1,7 @@
 # Margaret Care Training Simulation (Prototype)
 
 A voice-enabled web prototype where aged-care students practice speaking with **Margaret**, a fictional 82-year-old resident with mild memory loss who is reluctant to take a shower.
-
+**Demo Video:** https://drive.google.com/file/d/1a9r0ADs4bsZfQ3nBWJ0mUYixxyTBPK0Y/view?usp=sharing
 ## Features
 - **Voice Input & Output:** Uses the browser's built-in Web Speech API (`SpeechRecognition` & `speechSynthesis`) with a text fallback.
 - **Conversation Memory:** Sends full turn history to `gemini-3.5-flash-lite` on every turn.
